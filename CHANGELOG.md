@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [d032d98] - 2026-12-22 20:41:05 IST
+
+- **Progression**: `5f4406d` --> `0ec293b` --> `d032d98`
+- **Old Commit Hash**: `5f4406d` (changelog commit: `0ec293b`)
+- **New Commit Hash**: `d032d98`
+- **Timestamp (IST)**: `2026-12-22 20:41:05 IST`
+- **Commit Message**: `chore(repo): add baseline template and exclude sample-1`
+
+### Progression Summary
+Added the Common-Template baseline (docs, setup agent wiring, keylogger scripts, and placeholder folders) into the repository.
+Excluded `sample-1/` from the baseline by adding a root `.gitignore` entry and left that nested repo unstaged.
+Preserved `Common-Template/.git` by backing it up outside the project, then moving it out of the worktree (no deletion).
+Kept `klog_main.exe` and both existing keylogger `.log` files unchanged on disk and uncommitted.
+
+### Keylogger Report
+Checked latest log `Common-Template/setup/keylogger/Windows/logs/2026-12-22__20-03-30.log` (root `setup/keylogger/Windows/logs/` contains only `.gitkeep`).
+The log shows VS Code, Notepad, and Edge activity around prompt/template edits and commit/chat actions from that session window.
+It does not record this backup/move/staging/commit sequence because those actions happened after the captured log entries.
+No secrets or local keylogger binaries/log files were staged; only the approved baseline files were committed.
+
+---
+
 ## [5f4406d] - 2026-12-22 20:34:13 IST
 
 - **Progression**: `aba6051` --> `9e3a63d` --> `5f4406d`
