@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [58d34b8] - 2026-12-23 20:40:14 IST
+
+- **Progression**: `3017fb0` --> `195f267` --> `58d34b8`
+- **Old Commit Hash**: `3017fb0` (changelog commit: `195f267`)
+- **New Commit Hash**: `58d34b8`
+- **Timestamp (IST)**: `2026-12-23 20:40:14 IST`
+- **Commit Message**: `feat(voice): add voice command backup and offline palette (M5)`
+
+### Progression Summary
+Added `voice_command_parser.dart` and `voice_service.dart` with injectable speech recognition, local phrase parsing, command history, and an offline fallback when live speech is unavailable.
+Wired voice backup settings, start/stop listening, command execution, and draft persistence into `AppController`, and mocked the speech channel in `widget_test.dart` to avoid platform hangs.
+Rebuilt `VoiceScreen` with an enable toggle, listening controls, transcript/status, eight offline command chips, dictation input, and recent command history.
+Added `voice_commands_test.dart`; `flutter analyze` reported no issues, `flutter test` passed all 20 tests, and the M5 screenshot was captured from the live app.
+
+### Keylogger Report
+Screenshot: `assets/screenshots/05-voice-commands.png` (M5 Voice tab, focus-verified and OCR-checked showing "Voice backup", "Enable voice backup", and "Start listening").
+No keylogger session log exists in `setup/keylogger/Windows/logs/` (only `.gitkeep`), so no keystroke evidence is available for this session.
+The report is based on the staged file diff and real command outputs from this session, not on keylogger logs.
+No secrets, keylogger binaries, or `android/local.properties` were committed.
+
+---
+
 ## [3017fb0] - 2026-12-23 19:26:50 IST
 
 - **Progression**: `f9a611a` --> `09db35d` --> `3017fb0`
