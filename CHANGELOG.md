@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [3017fb0] - 2026-12-23 19:26:50 IST
+
+- **Progression**: `f9a611a` --> `09db35d` --> `3017fb0`
+- **Old Commit Hash**: `f9a611a` (changelog commit: `09db35d`)
+- **New Commit Hash**: `3017fb0`
+- **Timestamp (IST)**: `2026-12-23 19:26:50 IST`
+- **Commit Message**: `feat(keyboard): add head-scanned dwell keyboard and text persistence (M4)`
+
+### Progression Summary
+Added `keyboard_controller.dart` with an 8x4 scanned key grid, wrap-around selection, dwell progress, and Backspace/Space/Clear/Enter key actions.
+Wired head-direction scanning (rate-limited), gesture-based typing, dwell-to-type, and persisted text buffer updates into `AppController`.
+Rebuilt `KeyboardScreen` with beginner-friendly steps, offline text buffer, quick control buttons, and a highlighted dwell-progress key grid.
+Added `keyboard_controller_test.dart`; `flutter analyze` reported no issues, `flutter test` passed all 15 tests, and the M4 screenshot was captured from the live app.
+
+### Keylogger Report
+Screenshot: `assets/screenshots/04-keyboard.png` (M4 keyboard screen, focus-verified and OCR-checked).
+No keylogger session log exists in `setup/keylogger/Windows/logs/` (only `.gitkeep`), so no keystroke evidence is available for this session.
+The report is based on the staged file diff and real command outputs from this session, not on keylogger logs.
+No secrets, keylogger binaries, or `android/local.properties` were committed.
+
+---
+
 ## [f9a611a] - 2026-12-23 19:04:46 IST
 
 - **Progression**: `ec0c64b` --> `e6d07a5` --> `f9a611a`
