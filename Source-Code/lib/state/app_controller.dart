@@ -1,11 +1,15 @@
-import 'dart:async';
+﻿import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/app_settings.dart';
 import '../models/gesture_event.dart';
 import '../models/tracking_frame.dart';
+import '../services/camera_service.dart';
+import '../services/face_tracker.dart';
 import '../services/settings_repository.dart';
 
 enum CameraStatus {
@@ -46,9 +50,14 @@ class AppController extends ChangeNotifier {
     _calibration = _repository.loadCalibration();
     _events = _repository.loadEvents();
     _draft = _repository.loadDraft();
+    _tracker.setCalibration(_calibration);
   }
 
   final SettingsRepository _repository;
+  final CameraService _cameraService = CameraService();
+  final FaceTracker _tracker = FaceTracker();
+  Timer? _demoTimer;
+  final math.Random _random = math.Random();
 
   late AppSettings _settings;
   CalibrationProfile? _calibration;
@@ -79,12 +88,152 @@ class AppController extends ChangeNotifier {
   String? get lastVoiceCommand => _lastVoiceCommand;
   bool get voiceListening => _voiceListening;
 
+  CameraController? get cameraController => _cameraService.controller;
+
   bool get isTracking =>
       _cameraStatus == CameraStatus.running || _cameraStatus == CameraStatus.demo;
 
   Future<void> initialize() async {
     // Platform camera/voice setup is attached in milestones M2 and M5.
     notifyListeners();
+  }
+
+  Future<void> startTracking() async {
+    if (isTracking) return;
+    setCameraStatus(CameraStatus.initializing, message: 'Starting front camera...');
+
+    if (_settings.demoMode) {
+      _startDemoMode();
+      return;
+    }
+
+    final controller = await _cameraService.start(
+      onImage: _handleCameraImage,
+      onError: (message) {
+        setCameraStatus(CameraStatus.error, message: message);
+      },
+    );
+
+    if (controller == null) {
+      if (_cameraStatus != CameraStatus.error) {
+        setCameraStatus(
+          CameraStatus.unavailable,
+          message: 'No front camera found. Turn on Demo mode in Settings to simulate signals.',
+        );
+      }
+      return;
+    }
+
+    setCameraStatus(CameraStatus.running, message: 'Tracking head movement and facial gestures.');
+  }
+
+  Future<void> stopTracking() async {
+    _demoTimer?.cancel();
+    _demoTimer = null;
+    await _cameraService.pause();
+    setCameraStatus(CameraStatus.idle, message: 'Tracking paused. Start again when you are ready.');
+    _dwellProgress = 0;
+    _lastGesture = GestureKind.neutral;
+    notifyListeners();
+  }
+
+  Future<void> toggleTracking() async {
+    if (isTracking) {
+      await stopTracking();
+    } else {
+      await startTracking();
+    }
+  }
+
+  Future<void> setDemoMode(bool enabled) async {
+    updateSettings((s) => s.copyWith(demoMode: enabled));
+    if (enabled) {
+      await _cameraService.dispose();
+      _startDemoMode();
+    } else if (_cameraStatus == CameraStatus.demo) {
+      await stopTracking();
+    }
+  }
+
+  void _startDemoMode() {
+    _demoTimer?.cancel();
+    _demoTimer = Timer.periodic(const Duration(milliseconds: 120), (_) {
+      final t = DateTime.now().millisecondsSinceEpoch / 900.0;
+      final signal = FaceSignals(
+        centroid: Offset(
+          0.5 + math.sin(t) * 0.18,
+          0.5 + math.cos(t * 0.8) * 0.12,
+        ),
+        blinkScore: (_random.nextDouble() > 0.93) ? 0.85 : 0.08,
+        smileScore: 0.2 + (math.sin(t / 2) + 1) * 0.18,
+        confidence: 0.92,
+        timestamp: DateTime.now(),
+        faceDetected: true,
+      );
+      _handleSignals(signal);
+    });
+    setCameraStatus(CameraStatus.demo, message: 'Demo mode: simulated face signals (no camera).');
+  }
+
+  void _handleCameraImage(CameraImage image) {
+    try {
+      final signals = _tracker.analyze(image, _settings);
+      _handleSignals(signals);
+    } catch (_) {
+      // Ignore malformed frames; keep the stream alive.
+    }
+  }
+
+  void _handleSignals(FaceSignals signals) {
+    _faceSignals = signals;
+    final gesture = _tracker.classify(signals, _settings);
+    _lastGesture = gesture;
+
+    if (signals.faceDetected) {
+      final neutral = _calibration == null
+          ? const Offset(0.5, 0.5)
+          : Offset(_calibration!.neutralX, _calibration!.neutralY);
+      final delta = signals.centroid - neutral;
+      final dz = _settings.deadZone;
+      final dx = delta.dx.abs() < dz ? 0.0 : delta.dx;
+      final dy = delta.dy.abs() < dz ? 0.0 : delta.dy;
+      _cursor = Offset(
+        (_cursor.dx + dx * 0.045 * _settings.cursorSpeed * _settings.headSensitivity)
+            .clamp(0.0, 1.0),
+        (_cursor.dy + dy * 0.045 * _settings.cursorSpeed * _settings.headSensitivity)
+            .clamp(0.0, 1.0),
+      );
+    }
+
+    if (gesture == GestureKind.blink ||
+        gesture == GestureKind.doubleBlink ||
+        gesture == GestureKind.longBlink ||
+        gesture == GestureKind.smile) {
+      final action = actionForGesture(gesture) ?? TapfreeAction.tap;
+      recordGestureEvent(gesture: gesture, action: action, confidence: signals.confidence);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  Future<void> calibrate() async {
+    if (!_faceSignals.faceDetected) {
+      setCameraStatus(
+        _cameraStatus,
+        message: 'Face not detected yet. Look at the camera, then calibrate.',
+      );
+      return;
+    }
+    final profile = _tracker.calibrate(_faceSignals);
+    await saveCalibration(profile);
+    setCameraStatus(_cameraStatus, message: 'Calibration saved. Neutral head position updated.');
+  }
+
+  @override
+  void dispose() {
+    _demoTimer?.cancel();
+    unawaited(_cameraService.dispose());
+    super.dispose();
   }
 
   void setTab(int index) {
@@ -181,3 +330,4 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 }
+
