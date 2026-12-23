@@ -11,6 +11,7 @@ import '../models/tracking_frame.dart';
 import '../services/camera_service.dart';
 import '../services/cursor_controller.dart';
 import '../services/face_tracker.dart';
+import '../services/keyboard_controller.dart';
 import '../services/settings_repository.dart';
 
 enum CameraStatus {
@@ -58,11 +59,15 @@ class AppController extends ChangeNotifier {
   final CameraService _cameraService = CameraService();
   final FaceTracker _tracker = FaceTracker();
   final CursorController _cursorController = CursorController();
+  final KeyboardController _keyboardController = KeyboardController();
   Timer? _demoTimer;
   final math.Random _random = math.Random();
 
   String? _hoveredTargetId;
   String? get hoveredTargetId => _hoveredTargetId;
+
+  double _keyboardDwellProgress = 0;
+  DateTime? _lastKeyboardScanAt;
 
   late AppSettings _settings;
   CalibrationProfile? _calibration;
@@ -89,6 +94,10 @@ class AppController extends ChangeNotifier {
   FaceSignals get faceSignals => _faceSignals;
   Offset get cursor => _cursor;
   double get dwellProgress => _dwellProgress;
+  KeyboardController get keyboardController => _keyboardController;
+  int get keyboardSelectedIndex => _keyboardController.selectedIndex;
+  KeyboardKey get keyboardSelectedKey => _keyboardController.selectedKey;
+  double get keyboardDwellProgress => _keyboardDwellProgress;
   GestureKind get lastGesture => _lastGesture;
   String? get lastVoiceCommand => _lastVoiceCommand;
   bool get voiceListening => _voiceListening;
@@ -138,6 +147,10 @@ class AppController extends ChangeNotifier {
     await _cameraService.pause();
     setCameraStatus(CameraStatus.idle, message: 'Tracking paused. Start again when you are ready.');
     _dwellProgress = 0;
+    _keyboardDwellProgress = 0;
+    _lastKeyboardScanAt = null;
+    _cursorController.reset();
+    _keyboardController.resetDwell();
     _lastGesture = GestureKind.neutral;
     notifyListeners();
   }
@@ -210,6 +223,11 @@ class AppController extends ChangeNotifier {
       );
     }
 
+    if (_tabIndex == 2) {
+      _handleKeyboardSignals(signals, gesture);
+      return;
+    }
+
     if (gesture == GestureKind.blink ||
         gesture == GestureKind.doubleBlink ||
         gesture == GestureKind.longBlink ||
@@ -222,7 +240,141 @@ class AppController extends ChangeNotifier {
   }
 
   void performAction(TapfreeAction action, {String source = 'ui'}) {
+    if (_tabIndex == 2 &&
+        (action == TapfreeAction.type || action == TapfreeAction.select)) {
+      typeScannedKey(source: source);
+      return;
+    }
     _applyAction(action, gesture: GestureKind.neutral, confidence: 1.0, source: source);
+  }
+
+  /// Maps head directions and gesture actions to keyboard scanning and typing.
+  void _handleKeyboardSignals(FaceSignals signals, GestureKind gesture) {
+    final now = DateTime.now();
+    switch (gesture) {
+      case GestureKind.headLeft:
+      case GestureKind.headRight:
+      case GestureKind.headUp:
+      case GestureKind.headDown:
+        // Rate-limit head scans so one movement does not skip many keys.
+        if (_lastKeyboardScanAt == null ||
+            now.difference(_lastKeyboardScanAt!).inMilliseconds >= 450) {
+          _lastKeyboardScanAt = now;
+          final step = switch (gesture) {
+            GestureKind.headLeft => -1,
+            GestureKind.headRight => 1,
+            GestureKind.headUp => -KeyboardController.columns,
+            GestureKind.headDown => KeyboardController.columns,
+            _ => 0,
+          };
+          moveKeyboardSelection(step);
+        } else {
+          notifyListeners();
+        }
+        return;
+      case GestureKind.neutral:
+        notifyListeners();
+        return;
+      default:
+        break;
+    }
+
+    final action = actionForGesture(gesture) ?? TapfreeAction.type;
+    switch (action) {
+      case TapfreeAction.back:
+        typeKey(KeyboardController.backspaceKey,
+            gesture: gesture, confidence: signals.confidence, source: 'camera');
+        break;
+      case TapfreeAction.scrollUp:
+        moveKeyboardSelection(-1);
+        break;
+      case TapfreeAction.scrollDown:
+        moveKeyboardSelection(1);
+        break;
+      case TapfreeAction.pause:
+        unawaited(stopTracking());
+        break;
+      case TapfreeAction.type:
+      case TapfreeAction.select:
+      case TapfreeAction.tap:
+      case TapfreeAction.doubleTap:
+        typeScannedKey(
+            gesture: gesture, confidence: signals.confidence, source: 'camera');
+        break;
+      case TapfreeAction.move:
+      case TapfreeAction.voice:
+        notifyListeners();
+        break;
+    }
+  }
+
+  /// Moves the scan highlight by [delta] keys (positive = forward).
+  void moveKeyboardSelection(int delta) {
+    if (_keyboardController.moveSelection(delta)) {
+      _keyboardDwellProgress = 0;
+      notifyListeners();
+    }
+  }
+
+  /// Types [key] into the persisted text buffer and records the event.
+  void typeKey(
+    KeyboardKey key, {
+    GestureKind gesture = GestureKind.neutral,
+    double confidence = 1.0,
+    String source = 'manual',
+  }) {
+    setDraft(KeyboardController.applyKey(_draft, key));
+    _keyboardController.resetDwell();
+    _keyboardDwellProgress = 0;
+    final action = switch (key.kind) {
+      KeyboardKeyKind.backspace || KeyboardKeyKind.clear => TapfreeAction.back,
+      _ => TapfreeAction.type,
+    };
+    recordGestureEvent(
+      gesture: gesture,
+      action: action,
+      confidence: confidence,
+      source: source,
+    );
+  }
+
+  /// Types the currently highlighted keyboard key.
+  void typeScannedKey({
+    GestureKind gesture = GestureKind.neutral,
+    double confidence = 1.0,
+    String source = 'dwell',
+  }) {
+    typeKey(
+      _keyboardController.selectedKey,
+      gesture: gesture,
+      confidence: confidence,
+      source: source,
+    );
+  }
+
+  /// Advances dwell on the highlighted key. Returns true when a key was typed.
+  bool updateKeyboardDwell({required bool active, required DateTime now}) {
+    if (!active) {
+      final hadDwell = _keyboardDwellProgress > 0;
+      _keyboardController.resetDwell();
+      _keyboardDwellProgress = 0;
+      if (hadDwell) notifyListeners();
+      return false;
+    }
+    final progress =
+        _keyboardController.dwellProgress(now: now, dwellMs: _settings.dwellMs);
+    final activated =
+        _keyboardController.shouldActivate(now: now, dwellMs: _settings.dwellMs);
+    if (activated) {
+      _keyboardDwellProgress = 0;
+      typeScannedKey(source: 'dwell');
+      return true;
+    }
+    if ((progress - _keyboardDwellProgress).abs() >= 0.01) {
+      _keyboardDwellProgress = progress;
+      notifyListeners();
+    }
+    return false;
   }
 
   void _applyAction(
@@ -315,6 +467,11 @@ class AppController extends ChangeNotifier {
   void setTab(int index) {
     if (index == _tabIndex || index < 0 || index > 4) return;
     _tabIndex = index;
+    _dwellProgress = 0;
+    _keyboardDwellProgress = 0;
+    _lastKeyboardScanAt = null;
+    _cursorController.reset();
+    _keyboardController.resetDwell();
     notifyListeners();
   }
 
