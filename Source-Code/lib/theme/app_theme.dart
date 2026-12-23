@@ -17,21 +17,25 @@ class AppTheme {
       contrastLevel: highContrast ? 1.0 : 0.0,
     );
     final border = highContrast ? base.outlineVariant : base.outline;
+    final borderWidth = highContrast ? 2.0 : 1.0;
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: base,
       visualDensity: VisualDensity.comfortable,
       scaffoldBackgroundColor: base.surface,
+      focusColor: highContrast ? base.primary : base.primary.withValues(alpha: 0.4),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: base.surfaceContainerLow,
-        indicatorColor: base.secondaryContainer,
+        indicatorColor: highContrast ? base.primaryContainer : base.secondaryContainer,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? base.onSecondaryContainer : base.onSurfaceVariant,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+            color: selected
+                ? (highContrast ? base.onPrimaryContainer : base.onSecondaryContainer)
+                : base.onSurfaceVariant,
           );
         }),
       ),
@@ -41,7 +45,10 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: border.withValues(alpha: 0.5)),
+          side: BorderSide(
+            color: border.withValues(alpha: highContrast ? 1.0 : 0.5),
+            width: borderWidth,
+          ),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -65,14 +72,22 @@ class AppTheme {
         activeTrackColor: base.primary,
         inactiveTrackColor: base.surfaceContainerHighest,
         thumbColor: base.primary,
-        overlayColor: base.primary.withValues(alpha: 0.16),
+        overlayColor: base.primary.withValues(alpha: highContrast ? 0.28 : 0.16),
+        trackHeight: highContrast ? 8 : 4,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: base.surfaceContainerLow,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: border.withValues(alpha: 0.5)),
+          borderSide: BorderSide(
+            color: border.withValues(alpha: highContrast ? 1.0 : 0.5),
+            width: borderWidth,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: base.primary, width: highContrast ? 3 : 2),
         ),
       ),
     );

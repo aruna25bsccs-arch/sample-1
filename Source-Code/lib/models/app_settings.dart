@@ -145,7 +145,7 @@ class AppSettings {
   };
 
   static double _asDouble(Object? value, double fallback) =>
-      value is num ? value.toDouble().clamp(0.0, 100.0) : fallback;
+      value is num ? value.toDouble().clamp(0.0, 10000.0) : fallback;
 
   static int _asInt(Object? value, int fallback) =>
       value is num ? value.round().clamp(100, 5000) : fallback;

@@ -57,13 +57,16 @@ class SensitivitySlider extends StatelessWidget {
                 ),
           ),
         ],
-        Slider(
-          value: value.clamp(min, max),
-          min: min,
-          max: max,
-          divisions: divisions,
-          label: text,
-          onChanged: onChanged,
+        Tooltip(
+          message: '$label: $text',
+          child: Slider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            divisions: divisions,
+            label: text,
+            onChanged: onChanged,
+          ),
         ),
       ],
     );

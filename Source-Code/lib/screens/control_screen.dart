@@ -6,6 +6,7 @@ import '../models/gesture_event.dart';
 import '../state/app_controller.dart';
 import '../widgets/app_controller_scope.dart';
 import '../widgets/gesture_badge.dart';
+import '../widgets/gesture_mapping_card.dart';
 
 class ControlScreen extends StatelessWidget {
   const ControlScreen({super.key});
@@ -86,55 +87,7 @@ class ControlScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Gesture mapping',
-                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                ...['blink', 'doubleBlink', 'smile', 'longBlink'].map((g) {
-                  final value = controller.settings.gestureMapping[g] ?? 'tap';
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        SizedBox(width: 110, child: Text(_gestureLabel(g), style: const TextStyle(fontWeight: FontWeight.w600))),
-                        const Icon(Icons.arrow_forward, size: 16),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: value,
-                            decoration: const InputDecoration(isDense: true),
-                            items: const [
-                              DropdownMenuItem(value: 'tap', child: Text('Tap')),
-                              DropdownMenuItem(value: 'doubleTap', child: Text('Double tap')),
-                              DropdownMenuItem(value: 'select', child: Text('Select')),
-                              DropdownMenuItem(value: 'scrollUp', child: Text('Scroll up')),
-                              DropdownMenuItem(value: 'scrollDown', child: Text('Scroll down')),
-                              DropdownMenuItem(value: 'back', child: Text('Back')),
-                              DropdownMenuItem(value: 'pause', child: Text('Pause')),
-                            ],
-                            onChanged: (next) {
-                              if (next == null) return;
-                              controller.updateSettings((s) {
-                                final map = Map<String, String>.from(s.gestureMapping);
-                                map[g] = next;
-                                return s.copyWith(gestureMapping: map);
-                              });
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
-              ],
-            ),
-          ),
-        ),
+        const GestureMappingCard(),
         const SizedBox(height: 16),
         Row(
           children: [
@@ -163,15 +116,6 @@ class ControlScreen extends StatelessWidget {
     );
   }
 
-  static String _gestureLabel(String key) {
-    switch (key) {
-      case 'blink': return 'Blink';
-      case 'doubleBlink': return 'Double blink';
-      case 'smile': return 'Smile';
-      case 'longBlink': return 'Long blink';
-      default: return key;
-    }
-  }
 }
 
 class _PadTarget {

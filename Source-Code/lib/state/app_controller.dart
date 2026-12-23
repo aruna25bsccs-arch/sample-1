@@ -444,6 +444,35 @@ class AppController extends ChangeNotifier {
     setCameraStatus(_cameraStatus, message: 'Calibration saved. Neutral head position updated.');
   }
 
+  Future<void> resetCalibration() async {
+    _calibration = null;
+    _tracker.setCalibration(null);
+    await _repository.saveCalibration(null);
+    setCameraStatus(_cameraStatus, message: 'Calibration cleared. Neutral position reset.');
+    notifyListeners();
+  }
+
+  Future<void> resetSettings() async {
+    _settings = const AppSettings();
+    _calibration = null;
+    _tracker.setCalibration(null);
+    await _repository.saveSettings(_settings);
+    await _repository.saveCalibration(null);
+    _tracker.reset();
+    resetDwell();
+    setCameraStatus(_cameraStatus, message: 'Settings restored to defaults.');
+    notifyListeners();
+  }
+
+  void setGestureMapping(String gesture, String action) {
+    if (!AppSettings.defaultGestureMapping.containsKey(gesture)) return;
+    updateSettings((s) {
+      final map = Map<String, String>.from(s.gestureMapping);
+      map[gesture] = action;
+      return s.copyWith(gestureMapping: map);
+    });
+  }
+
   /// Updates dwell progress for [targetId] (null when not over a target).
   /// When dwell completes, triggers [TapfreeAction.tap] and returns true.
   bool updateDwell(String? targetId) {
