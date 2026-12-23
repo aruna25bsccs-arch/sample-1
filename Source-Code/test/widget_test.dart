@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tapfree/app.dart';
@@ -7,6 +8,11 @@ import 'package:tapfree/state/app_controller.dart';
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugin.csdcorp.com/speech_to_text'),
+      (call) async => false,
+    );
   });
 
   testWidgets('Tapfree app renders bottom navigation and home dashboard',

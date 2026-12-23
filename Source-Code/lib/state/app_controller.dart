@@ -13,6 +13,8 @@ import '../services/cursor_controller.dart';
 import '../services/face_tracker.dart';
 import '../services/keyboard_controller.dart';
 import '../services/settings_repository.dart';
+import '../services/voice_command_parser.dart';
+import '../services/voice_service.dart';
 
 enum CameraStatus {
   idle,
@@ -47,12 +49,19 @@ extension CameraStatusLabel on CameraStatus {
 
 /// Single source of truth for settings, tracking state, cursor and history.
 class AppController extends ChangeNotifier {
-  AppController(this._repository) {
+  AppController(this._repository, {VoiceService? voiceService})
+      : _voiceService = voiceService ?? VoiceService() {
     _settings = _repository.loadSettings();
     _calibration = _repository.loadCalibration();
     _events = _repository.loadEvents();
     _draft = _repository.loadDraft();
     _tracker.setCalibration(_calibration);
+    _voiceService.onCommand = handleVoiceCommand;
+    _voiceService.onListeningChanged = setVoiceListening;
+    _voiceService.onStatusChanged = (message) {
+      _voiceStatus = message;
+      notifyListeners();
+    };
   }
 
   final SettingsRepository _repository;
@@ -60,6 +69,7 @@ class AppController extends ChangeNotifier {
   final FaceTracker _tracker = FaceTracker();
   final CursorController _cursorController = CursorController();
   final KeyboardController _keyboardController = KeyboardController();
+  final VoiceService _voiceService;
   Timer? _demoTimer;
   final math.Random _random = math.Random();
 
@@ -83,6 +93,9 @@ class AppController extends ChangeNotifier {
   GestureKind _lastGesture = GestureKind.neutral;
   String? _lastVoiceCommand;
   bool _voiceListening = false;
+  String _voiceStatus = 'Voice recognition not initialized.';
+  String _voiceTranscript = '';
+  List<String> _voiceHistory = const <String>[];
 
   AppSettings get settings => _settings;
   CalibrationProfile? get calibration => _calibration;
@@ -101,6 +114,12 @@ class AppController extends ChangeNotifier {
   GestureKind get lastGesture => _lastGesture;
   String? get lastVoiceCommand => _lastVoiceCommand;
   bool get voiceListening => _voiceListening;
+  bool get voiceAvailable => _voiceService.available;
+  String get voiceStatus => _voiceStatus;
+  String get voiceTranscript => _voiceService.transcript.isNotEmpty
+      ? _voiceService.transcript
+      : _voiceTranscript;
+  List<String> get voiceHistory => List.unmodifiable(_voiceHistory);
 
   CameraController? get cameraController => _cameraService.controller;
 
@@ -108,7 +127,8 @@ class AppController extends ChangeNotifier {
       _cameraStatus == CameraStatus.running || _cameraStatus == CameraStatus.demo;
 
   Future<void> initialize() async {
-    // Platform camera/voice setup is attached in milestones M2 and M5.
+    _voiceStatus = _voiceService.status;
+    await _voiceService.initialize();
     notifyListeners();
   }
 
@@ -405,6 +425,7 @@ class AppController extends ChangeNotifier {
       case TapfreeAction.select:
       case TapfreeAction.type:
       case TapfreeAction.voice:
+        unawaited(startVoiceListening());
         break;
     }
     recordGestureEvent(gesture: gesture, action: action, confidence: confidence, source: source);
@@ -461,6 +482,7 @@ class AppController extends ChangeNotifier {
   void dispose() {
     _demoTimer?.cancel();
     unawaited(_cameraService.dispose());
+    unawaited(_voiceService.dispose());
     super.dispose();
   }
 
@@ -519,6 +541,81 @@ class AppController extends ChangeNotifier {
 
   void setLastVoiceCommand(String? command) {
     _lastVoiceCommand = command;
+    notifyListeners();
+  }
+
+  /// Starts live speech recognition when voice backup is enabled.
+  Future<bool> startVoiceListening() async {
+    if (!_settings.voiceBackupEnabled) {
+      _voiceStatus =
+          'Voice backup is off. Enable it in Settings or use the offline command pad.';
+      notifyListeners();
+      return false;
+    }
+    return _voiceService.start();
+  }
+
+  Future<void> stopVoiceListening() => _voiceService.stop();
+
+  /// Runs a parsed or typed command through the same dispatch as live speech.
+  void submitVoiceCommand(String phrase, {String source = 'manual'}) {
+    handleVoiceCommand(parseVoiceCommand(phrase), source: source);
+  }
+
+  /// Applies a recognized voice command and updates history and event log.
+  void handleVoiceCommand(
+    VoiceCommand command, {
+    String source = 'voice',
+  }) {
+    _voiceTranscript = command.spokenText;
+    if (!command.recognized) {
+      _lastVoiceCommand = null;
+      _voiceStatus =
+          'Did not recognize "$command.spokenText". Try a shorter command or the pad.';
+      notifyListeners();
+      return;
+    }
+
+    _lastVoiceCommand = command.summary;
+    _voiceStatus = 'Command: ${command.summary}';
+    _voiceHistory = [command.summary, ..._voiceHistory].take(8).toList();
+
+    switch (command.kind) {
+      case VoiceCommandKind.type:
+        final text = command.typedText!.trim();
+        final separator = _draft.isEmpty ||
+                _draft.endsWith(' ') ||
+                _draft.endsWith('\n')
+            ? ''
+            : ' ';
+        setDraft('$_draft$separator$text');
+        recordGestureEvent(
+          gesture: GestureKind.neutral,
+          action: TapfreeAction.type,
+          confidence: 1.0,
+          source: source,
+        );
+        return;
+      case VoiceCommandKind.clear:
+        setDraft('');
+        recordGestureEvent(
+          gesture: GestureKind.neutral,
+          action: TapfreeAction.back,
+          confidence: 1.0,
+          source: source,
+        );
+        return;
+      default:
+        final action = command.action;
+        if (action != null) {
+          _applyAction(
+            action,
+            gesture: GestureKind.neutral,
+            confidence: 1.0,
+            source: source,
+          );
+        }
+    }
     notifyListeners();
   }
 
