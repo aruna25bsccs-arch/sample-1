@@ -4,6 +4,25 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [ec0c64b] - 2026-12-23 11:21:53 IST
+
+- **Progression**: `12828b5` --> `6f14fa5` --> `ec0c64b`
+- **Old Commit Hash**: `12828b5` (changelog commit: `6f14fa5`)
+- **New Commit Hash**: `ec0c64b`
+- **Timestamp (IST)**: `2026-12-23 11:21:53 IST`
+- **Commit Message**: `Add cursor controller service`
+
+### Progression Summary
+Added `Source-Code/lib/services/cursor_controller.dart` as an M3 WIP service for dwell-based cursor activation.
+Implemented dwell progress/reset logic and normalized `DwellTarget` hit-testing helpers for upcoming cursor overlay wiring.
+No UI or controller wiring changed in this commit; `flutter analyze` and `flutter test` were passing before commit.
+
+### Keylogger Report
+No keylogger session log exists in `setup/keylogger/Windows/logs/` (only `.gitkeep`), so no keystroke evidence is available for this session.
+The report is based on the staged file diff and command outputs from this session, not on keylogger logs.
+No secrets, keylogger binaries, or keylogger log files were committed.
+
+---
 ## [12828b5] - 2026-12-23 10:01:43 IST
 
 - **Progression**: `f72cee5` --> `0019532` --> `12828b5`
