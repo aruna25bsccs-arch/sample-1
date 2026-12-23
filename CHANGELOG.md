@@ -4,6 +4,25 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [12828b5] - 2026-12-23 10:01:43 IST
+
+- **Progression**: `f72cee5` --> `0019532` --> `12828b5`
+- **Old Commit Hash**: `f72cee5` (changelog commit: `0019532`)
+- **New Commit Hash**: `12828b5`
+- **Timestamp (IST)**: `2026-12-23 10:01:43 IST`
+- **Commit Message**: `feat(tracking): add camera preview and gesture tracking HUD (M2)`
+
+### Progression Summary
+Added a front-camera service and a pure-Dart face tracker that estimates head centroid plus blink/smile signals, with calibration support.
+Wired the app controller to camera/demo signals and updated the Home screen with live preview, tracking controls, and a HUD (head/blink/smile/confidence/cursor).
+Added camera permission for Android, a face-tracker unit test, and captured the M2 screenshot.
+
+### Keylogger Report
+Screenshot: `assets/screenshots/02-camera-tracking.png` (M2 camera/tracking HUD).
+No keylogger session log exists in `setup/keylogger/Windows/logs/` (only `.gitkeep`), so no keystroke evidence is available for this session.
+No secrets or keylogger binaries/logs were included in the commit.
+
+---
 ## [f72cee5] - 2026-12-23 09:37:14 IST
 
 - **Progression**: `d032d98` --> `eae2aa0` --> `f72cee5`
