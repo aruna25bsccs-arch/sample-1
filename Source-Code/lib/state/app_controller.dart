@@ -9,6 +9,7 @@ import '../models/app_settings.dart';
 import '../models/gesture_event.dart';
 import '../models/tracking_frame.dart';
 import '../services/camera_service.dart';
+import '../services/cursor_controller.dart';
 import '../services/face_tracker.dart';
 import '../services/settings_repository.dart';
 
@@ -56,8 +57,12 @@ class AppController extends ChangeNotifier {
   final SettingsRepository _repository;
   final CameraService _cameraService = CameraService();
   final FaceTracker _tracker = FaceTracker();
+  final CursorController _cursorController = CursorController();
   Timer? _demoTimer;
   final math.Random _random = math.Random();
+
+  String? _hoveredTargetId;
+  String? get hoveredTargetId => _hoveredTargetId;
 
   late AppSettings _settings;
   CalibrationProfile? _calibration;
@@ -210,10 +215,47 @@ class AppController extends ChangeNotifier {
         gesture == GestureKind.longBlink ||
         gesture == GestureKind.smile) {
       final action = actionForGesture(gesture) ?? TapfreeAction.tap;
-      recordGestureEvent(gesture: gesture, action: action, confidence: signals.confidence);
+      _applyAction(action, gesture: gesture, confidence: signals.confidence, source: 'camera');
     } else {
       notifyListeners();
     }
+  }
+
+  void performAction(TapfreeAction action, {String source = 'ui'}) {
+    _applyAction(action, gesture: GestureKind.neutral, confidence: 1.0, source: source);
+  }
+
+  void _applyAction(
+    TapfreeAction action, {
+    required GestureKind gesture,
+    required double confidence,
+    required String source,
+  }) {
+    switch (action) {
+      case TapfreeAction.scrollUp:
+        _cursor = Offset(_cursor.dx, (_cursor.dy - 0.08).clamp(0.0, 1.0));
+        break;
+      case TapfreeAction.scrollDown:
+        _cursor = Offset(_cursor.dx, (_cursor.dy + 0.08).clamp(0.0, 1.0));
+        break;
+      case TapfreeAction.back:
+        if (_draft.isNotEmpty) {
+          _draft = _draft.substring(0, _draft.length - 1);
+          unawaited(_repository.saveDraft(_draft));
+        }
+        break;
+      case TapfreeAction.pause:
+        unawaited(stopTracking());
+        break;
+      case TapfreeAction.move:
+      case TapfreeAction.tap:
+      case TapfreeAction.doubleTap:
+      case TapfreeAction.select:
+      case TapfreeAction.type:
+      case TapfreeAction.voice:
+        break;
+    }
+    recordGestureEvent(gesture: gesture, action: action, confidence: confidence, source: source);
   }
 
   Future<void> calibrate() async {
@@ -227,6 +269,40 @@ class AppController extends ChangeNotifier {
     final profile = _tracker.calibrate(_faceSignals);
     await saveCalibration(profile);
     setCameraStatus(_cameraStatus, message: 'Calibration saved. Neutral head position updated.');
+  }
+
+  /// Updates dwell progress for [targetId] (null when not over a target).
+  /// When dwell completes, triggers [TapfreeAction.tap] and returns true.
+  bool updateDwell(String? targetId) {
+    final now = DateTime.now();
+    final progress = _cursorController.dwellProgress(
+      id: targetId,
+      now: now,
+      dwellMs: _settings.dwellMs,
+    );
+    final activated = _cursorController.shouldActivate(
+      id: targetId,
+      now: now,
+      dwellMs: _settings.dwellMs,
+    );
+    final hoverChanged = _hoveredTargetId != targetId;
+    final progressChanged = (progress - _dwellProgress).abs() >= 0.01;
+    _hoveredTargetId = targetId;
+    _dwellProgress = activated ? 0 : progress;
+    if (activated) {
+      _applyAction(TapfreeAction.tap, gesture: GestureKind.neutral, confidence: 1.0, source: 'dwell');
+      return true;
+    }
+    if (hoverChanged || progressChanged) {
+      notifyListeners();
+    }
+    return false;
+  }
+
+  void resetDwell() {
+    _cursorController.reset();
+    _hoveredTargetId = null;
+    _dwellProgress = 0;
   }
 
   @override
@@ -330,4 +406,3 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 }
-
