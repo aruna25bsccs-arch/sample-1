@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [f9a611a] - 2026-12-23 19:04:46 IST
+
+- **Progression**: `ec0c64b` --> `e6d07a5` --> `f9a611a`
+- **Old Commit Hash**: `ec0c64b` (changelog commit: `e6d07a5`)
+- **New Commit Hash**: `f9a611a`
+- **Timestamp (IST)**: `2026-12-23 19:04:46 IST`
+- **Commit Message**: `feat(cursor): add cursor overlay dwell controls and gesture mapping (M3)`
+
+### Progression Summary
+Added the M3 virtual cursor pad with target tiles, dwell progress ring, and gesture-to-action mapping dropdowns on the Cursor screen.
+Wired dwell-to-tap activation and gesture history into the app controller, with a timer-driven dwell tick and one-shot activation per target visit.
+Added `cursor_controller_test.dart` for hit-testing and dwell behavior; `flutter analyze` reported no issues and `flutter test` passed all 12 tests.
+Screenshot: `assets/screenshots/03-cursor-control.png` (M3 cursor control and gesture mapping).
+
+### Keylogger Report
+No keylogger session log exists in `setup/keylogger/Windows/logs/` (only `.gitkeep`), so no keystroke evidence is available for this session.
+The report is based on the staged file diff and real command outputs from this session, not on keylogger logs.
+No secrets, keylogger binaries, or `android/local.properties` were committed.
+
+---
+
 ## [ec0c64b] - 2026-12-23 11:21:53 IST
 
 - **Progression**: `12828b5` --> `6f14fa5` --> `ec0c64b`
