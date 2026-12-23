@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [979df8a] - 2026-12-23 21:10:06 IST
+
+- **Progression**: `58d34b8` --> `b126e88` --> `979df8a`
+- **Old Commit Hash**: `58d34b8` (changelog commit: `b126e88`)
+- **New Commit Hash**: `979df8a`
+- **Timestamp (IST)**: `2026-12-23 21:10:06 IST`
+- **Commit Message**: `feat(settings): polish calibration, mapping and accessibility (M6)`
+
+### Progression Summary
+Rebuilt `SettingsScreen` with six tracking/sensitivity sliders, blink/smile thresholds, calibration status and Calibrate/Reset buttons, a shared gesture-mapping editor, theme and accessibility switches, and a Restore defaults confirmation dialog.
+Extracted `GestureMappingCard` for reuse on Settings and Cursor screens, added `resetCalibration`, `resetSettings` and `setGestureMapping` to `AppController`, and fixed `_asDouble` clamping so `scrollStep` survives offline persistence.
+Added slider tooltips plus stronger high-contrast borders, focus rings and slider tracks in `AppTheme`, and added `settings_screen_test.dart` covering offline persistence, calibration reset, theme contrast and Settings UI controls.
+`flutter analyze` reported `No issues found!`, `flutter test` passed all 23 tests, and the M6 Settings screenshot was captured from the live app.
+
+### Keylogger Report
+Screenshot: `assets/screenshots/06-settings.png` (M6 Settings tab, focus-verified and OCR-checked showing "Settings", "Tracking & sensitivity", "Head sensitivity" and "Cursor speed: 1.0x").
+No keylogger session log exists in `setup/keylogger/Windows/logs/` (only `.gitkeep`), so no keystroke evidence is available for this session.
+The report is based on the staged file diff (9 files, 605 insertions, 79 deletions) and real command outputs from this session, not on keylogger logs.
+No secrets, keylogger binaries, or `android/local.properties` were committed.
+
+---
+
 ## [58d34b8] - 2026-12-23 20:40:14 IST
 
 - **Progression**: `3017fb0` --> `195f267` --> `58d34b8`
